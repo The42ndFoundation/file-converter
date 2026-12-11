@@ -1,0 +1,15 @@
+# 依赖
+node_modules/
+
+# 转换结果（用户自己的文件）
+转换结果/
+
+# 日志和临时文件
+*.log
+.DS_Store
+
+# 本地工具配置
+.claude/
+.vscode/
+.idea/
+.env
