@@ -1,0 +1,32 @@
+{
+  "name": "local-file-converter",
+  "version": "1.0.0",
+  "description": "Drag files into the browser to compress or convert images, video, audio, PDF and Office documents. A local Node server that drives FFmpeg, sharp, Ghostscript and LibreOffice. macOS only; nothing is uploaded.",
+  "main": "server.js",
+  "scripts": {
+    "start": "node server.js"
+  },
+  "keywords": [
+    "file-converter",
+    "compressor",
+    "ffmpeg",
+    "sharp",
+    "ghostscript",
+    "libreoffice",
+    "local-first",
+    "macos"
+  ],
+  "license": "MIT",
+  "engines": {
+    "node": ">=18"
+  },
+  "os": [
+    "darwin"
+  ],
+  "private": true,
+  "dependencies": {
+    "express": "^4.22.3",
+    "multer": "^2.0.2",
+    "sharp": "^0.35.5"
+  }
+}

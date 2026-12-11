@@ -1,0 +1,467 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>文件转换器</title>
+<style>
+  :root {
+    --bg: #f5f5f7; --card: #ffffff; --text: #1d1d1f; --muted: #6e6e73; --line: #e3e3e8;
+    --accent: #0a84ff; --accent-soft: #e6f1ff; --ok: #1f9d55; --err: #d93025; --warn: #b26a00;
+    --drop: #fafafc;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --bg: #161618; --card: #1f1f22; --text: #f2f2f4; --muted: #9a9aa2; --line: #333338;
+      --accent: #3d9bff; --accent-soft: #1b2b40; --ok: #3ccf7a; --err: #ff6b5e; --warn: #f0a83a;
+      --drop: #1a1a1d;
+    }
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--text);
+    font: 14px/1.5 -apple-system, BlinkMacSystemFont, "PingFang SC", "Helvetica Neue", sans-serif; }
+  .wrap { max-width: 980px; margin: 0 auto; padding: 28px 16px 60px; }
+  header { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; flex-wrap: wrap; margin-bottom: 18px; }
+  h1 { font-size: 22px; margin: 0; letter-spacing: .2px; }
+  .sub { color: var(--muted); font-size: 13px; }
+  .card { background: var(--card); border: 1px solid var(--line); border-radius: 14px; padding: 18px; margin-bottom: 14px; }
+
+  .drop { border: 2px dashed var(--line); border-radius: 12px; background: var(--drop); padding: 34px 16px;
+    text-align: center; cursor: pointer; transition: .15s; }
+  .drop.over { border-color: var(--accent); background: var(--accent-soft); }
+  .drop strong { font-size: 16px; display: block; margin-bottom: 4px; }
+  .drop span { color: var(--muted); font-size: 13px; }
+
+  .row { display: flex; flex-wrap: wrap; gap: 18px 28px; align-items: flex-start; }
+  .field { display: flex; flex-direction: column; gap: 6px; min-width: 150px; }
+  .field > label { font-size: 12px; color: var(--muted); font-weight: 600; }
+  select { font: inherit; color: var(--text); background: var(--card); border: 1px solid var(--line);
+    border-radius: 8px; padding: 6px 8px; min-width: 150px; }
+  .seg { display: inline-flex; border: 1px solid var(--line); border-radius: 9px; overflow: hidden; }
+  .seg button { font: inherit; border: 0; background: transparent; color: var(--text); padding: 6px 14px; cursor: pointer; }
+  .seg button + button { border-left: 1px solid var(--line); }
+  .seg button.on { background: var(--accent); color: #fff; }
+
+  .groups { display: grid; grid-template-columns: repeat(auto-fit, minmax(270px, 1fr)); gap: 12px; margin-top: 16px; }
+  .group { border: 1px solid var(--line); border-radius: 10px; padding: 12px 14px; opacity: .55; transition: .15s; }
+  .group.active { opacity: 1; border-color: var(--accent); }
+  .group h3 { margin: 0 0 10px; font-size: 13px; display: flex; justify-content: space-between; }
+  .group h3 em { font-style: normal; color: var(--accent); font-weight: 600; }
+  .group .field { margin-bottom: 8px; }
+  .group .hint { font-size: 12px; color: var(--muted); }
+  .group .hint.bad { color: var(--warn); }
+
+  .bar { display: flex; gap: 10px; flex-wrap: wrap; align-items: center; }
+  .btn { font: inherit; border: 1px solid var(--line); background: var(--card); color: var(--text);
+    border-radius: 9px; padding: 8px 16px; cursor: pointer; }
+  .btn.primary { background: var(--accent); border-color: var(--accent); color: #fff; font-weight: 600; }
+  .btn:disabled { opacity: .45; cursor: default; }
+  .spacer { flex: 1; }
+  .summary { color: var(--muted); font-size: 13px; }
+
+  table { width: 100%; border-collapse: collapse; }
+  th { text-align: left; font-size: 12px; color: var(--muted); font-weight: 600; padding: 6px 8px; border-bottom: 1px solid var(--line); }
+  td { padding: 10px 8px; border-bottom: 1px solid var(--line); vertical-align: middle; }
+  tr:last-child td { border-bottom: 0; }
+  .name { max-width: 300px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .tag { display: inline-block; font-size: 11px; padding: 1px 7px; border-radius: 6px; background: var(--accent-soft); color: var(--accent); margin-right: 6px; }
+  .num { white-space: nowrap; font-variant-numeric: tabular-nums; }
+  .saved { color: var(--ok); font-weight: 600; }
+  .grew { color: var(--warn); }
+  .prog { height: 6px; background: var(--line); border-radius: 3px; overflow: hidden; width: 120px; }
+  .prog i { display: block; height: 100%; background: var(--accent); width: 0; transition: width .3s; }
+  .st-err { color: var(--err); font-size: 12px; max-width: 280px; white-space: pre-wrap; word-break: break-all; }
+  .st-note { color: var(--muted); font-size: 12px; }
+  .acts { white-space: nowrap; text-align: right; }
+  .acts a, .acts button { font: inherit; font-size: 13px; color: var(--accent); background: none; border: 0; cursor: pointer; padding: 2px 4px; text-decoration: none; }
+  .empty { text-align: center; color: var(--muted); padding: 20px; }
+  @media (max-width: 640px) {
+    .hide-sm { display: none; }
+    .name { max-width: 150px; }
+    .prog { width: 70px; }
+  }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <h1>文件转换器</h1>
+    <div class="sub">在本机处理，文件不会上传到网上 · 结果保存在 <span id="outDir">下载/转换结果</span></div>
+  </header>
+
+  <div class="card">
+    <div class="drop" id="drop">
+      <strong>把文件拖到这里，或点击选择</strong>
+      <span>图片 · 视频 · 音频 · PDF · Office 文档，可一次放多个</span>
+      <input type="file" id="picker" multiple hidden>
+    </div>
+  </div>
+
+  <div class="card">
+    <div class="row">
+      <div class="field">
+        <label>要做什么</label>
+        <div class="seg" id="mode">
+          <button data-v="convert" class="on">压缩 / 转换</button>
+          <button data-v="zip">只打包成 ZIP</button>
+        </div>
+      </div>
+      <div class="field" id="qualityField">
+        <label>压缩程度</label>
+        <div class="seg" id="quality">
+          <button data-v="high">高质量</button>
+          <button data-v="balanced" class="on">均衡</button>
+          <button data-v="small">最小体积</button>
+        </div>
+      </div>
+    </div>
+
+    <div class="groups" id="groups">
+      <div class="group" data-cat="image">
+        <h3>图片 <em></em></h3>
+        <div class="field"><label>输出格式</label>
+          <select id="imageFormat">
+            <option value="keep">保持原格式（HEIC 转 JPG）</option>
+            <option value="jpg">JPG</option><option value="png">PNG</option>
+            <option value="webp">WebP</option><option value="avif">AVIF（最小）</option>
+            <option value="gif">GIF</option>
+          </select></div>
+        <div class="field"><label>最长边</label>
+          <select id="imageMax">
+            <option value="0">不缩放</option><option value="3840">3840 px（4K）</option>
+            <option value="2560">2560 px</option><option value="1920">1920 px</option>
+            <option value="1280">1280 px</option><option value="800">800 px</option>
+          </select></div>
+      </div>
+
+      <div class="group" data-cat="video">
+        <h3>视频 <em></em></h3>
+        <div class="field"><label>输出格式</label>
+          <select id="videoFormat">
+            <option value="keep">保持原格式（其他转 MP4）</option>
+            <option value="mp4">MP4</option><option value="mov">MOV</option>
+            <option value="mkv">MKV</option><option value="webm">WebM</option>
+            <option value="gif">GIF 动图</option>
+            <option value="mp3">只提取音频 MP3</option><option value="m4a">只提取音频 M4A</option>
+          </select></div>
+        <div class="field"><label>编码</label>
+          <select id="videoCodec">
+            <option value="h264">H.264（兼容性最好）</option>
+            <option value="h265">H.265（体积更小，稍慢）</option>
+          </select></div>
+        <div class="field"><label>分辨率</label>
+          <select id="videoHeight">
+            <option value="0">保持原分辨率</option><option value="2160">最高 4K</option>
+            <option value="1080">最高 1080p</option><option value="720">最高 720p</option>
+            <option value="480">最高 480p</option>
+          </select></div>
+      </div>
+
+      <div class="group" data-cat="audio">
+        <h3>音频 <em></em></h3>
+        <div class="field"><label>输出格式</label>
+          <select id="audioFormat">
+            <option value="keep">保持原格式（其他转 MP3）</option>
+            <option value="mp3">MP3</option><option value="m4a">M4A (AAC)</option>
+            <option value="wav">WAV（无压缩）</option><option value="flac">FLAC（无损）</option>
+            <option value="ogg">OGG (Opus)</option>
+          </select></div>
+        <div class="hint">压缩程度决定码率：256k / 192k / 128k</div>
+      </div>
+
+      <div class="group" data-cat="pdf">
+        <h3>PDF <em></em></h3>
+        <div class="hint">压缩 PDF 里的图片。“最小体积”适合屏幕看，打印选“高质量”。</div>
+        <div class="hint" id="gsHint"></div>
+      </div>
+
+      <div class="group" data-cat="doc">
+        <h3>Office 文档 <em></em></h3>
+        <div class="hint">Word / Excel / PPT / TXT 转成 PDF</div>
+        <div class="hint" id="docHint"></div>
+      </div>
+    </div>
+  </div>
+
+  <div class="card">
+    <div class="bar" style="margin-bottom:12px">
+      <button class="btn primary" id="start" disabled>开始处理</button>
+      <button class="btn" id="zipAll" disabled>打包已完成的文件</button>
+      <button class="btn" id="openDir">打开输出文件夹</button>
+      <span class="spacer"></span>
+      <span class="summary" id="summary"></span>
+      <button class="btn" id="clear">清空列表</button>
+    </div>
+    <table>
+      <thead><tr>
+        <th>文件</th><th class="hide-sm">原大小</th><th>状态</th><th>结果</th><th></th>
+      </tr></thead>
+      <tbody id="list"><tr><td colspan="5" class="empty">还没有文件</td></tr></tbody>
+    </table>
+  </div>
+</div>
+
+<script>
+const $ = (s) => document.querySelector(s);
+const CAT_NAME = { image: '图片', video: '视频', audio: '音频', pdf: 'PDF', doc: '文档', other: '未知' };
+let TYPES = {};
+let caps = {};
+const items = []; // {key, file, cat, job, row}
+
+function fmtSize(n) {
+  if (n == null) return '—';
+  const u = ['B', 'KB', 'MB', 'GB']; let i = 0;
+  while (n >= 1024 && i < u.length - 1) { n /= 1024; i++; }
+  return (i ? n.toFixed(n < 10 ? 2 : 1) : n) + ' ' + u[i];
+}
+function catOf(name) {
+  const e = name.split('.').pop().toLowerCase();
+  return Object.keys(TYPES).find((k) => TYPES[k].includes(e)) || 'other';
+}
+function esc(s) { return s.replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c])); }
+
+// 分段按钮
+function seg(id) {
+  const el = $(id);
+  el.addEventListener('click', (e) => {
+    const b = e.target.closest('button'); if (!b) return;
+    el.querySelectorAll('button').forEach((x) => x.classList.toggle('on', x === b));
+    el.dispatchEvent(new Event('change'));
+  });
+  return () => el.querySelector('.on').dataset.v;
+}
+const getMode = seg('#mode');
+const getQuality = seg('#quality');
+$('#mode').addEventListener('change', () => {
+  const zip = getMode() === 'zip';
+  $('#groups').style.display = zip ? 'none' : '';
+  $('#qualityField').style.display = zip ? 'none' : '';
+  refresh();
+});
+
+// 记住上次的设置
+const SAVED = ['imageFormat', 'imageMax', 'videoFormat', 'videoCodec', 'videoHeight', 'audioFormat'];
+try {
+  const s = JSON.parse(localStorage.getItem('fc-settings') || '{}');
+  SAVED.forEach((k) => { if (s[k] && $('#' + k).querySelector(`option[value="${s[k]}"]`)) $('#' + k).value = s[k]; });
+} catch {}
+function saveSettings() {
+  try { localStorage.setItem('fc-settings', JSON.stringify(Object.fromEntries(SAVED.map((k) => [k, $('#' + k).value])))); } catch {}
+}
+SAVED.forEach((k) => $('#' + k).addEventListener('change', saveSettings));
+
+function options() {
+  return {
+    mode: getMode(), quality: getQuality(),
+    ...Object.fromEntries(SAVED.map((k) => [k, $('#' + k).value])),
+  };
+}
+
+// 添加文件
+function addFiles(files) {
+  for (const f of files) {
+    if (items.some((it) => !it.job && it.file.name === f.name && it.file.size === f.size)) continue;
+    items.push({ key: Math.random().toString(36).slice(2), file: f, cat: catOf(f.name), job: null });
+  }
+  render();
+}
+const drop = $('#drop');
+drop.addEventListener('click', () => $('#picker').click());
+$('#picker').addEventListener('change', (e) => { addFiles(e.target.files); e.target.value = ''; });
+['dragenter', 'dragover'].forEach((ev) => drop.addEventListener(ev, (e) => { e.preventDefault(); drop.classList.add('over'); }));
+['dragleave', 'drop'].forEach((ev) => drop.addEventListener(ev, (e) => { e.preventDefault(); drop.classList.remove('over'); }));
+drop.addEventListener('drop', (e) => addFiles(e.dataTransfer.files));
+// 整个页面都能拖进来
+document.addEventListener('dragover', (e) => e.preventDefault());
+document.addEventListener('drop', (e) => { e.preventDefault(); if (!drop.contains(e.target)) addFiles(e.dataTransfer.files); });
+
+function statusCell(it) {
+  const j = it.job;
+  if (!j) return it.cat === 'other' && getMode() !== 'zip' ? '<span class="st-err">不支持这种格式</span>' : '<span class="st-note">待处理</span>';
+  if (j.status === 'uploading') return '<span class="st-note">读取中…</span>';
+  if (j.status === 'queued') return '<span class="st-note">排队中</span>';
+  if (j.status === 'running') {
+    const p = Math.round((j.progress || 0) * 100);
+    return `<div class="prog"><i style="width:${Math.max(3, p)}%"></i></div><span class="st-note">${p ? p + '%' : '处理中…'}</span>`;
+  }
+  if (j.status === 'done') return `<span class="saved" style="font-weight:500">完成</span> <span class="st-note">${(j.elapsed / 1000).toFixed(1)}s</span>`;
+  if (j.status === 'canceled') return '<span class="st-note">已取消</span>';
+  return `<div class="st-err">${esc(j.error || '失败')}</div>`;
+}
+function resultCell(it) {
+  const j = it.job;
+  if (!j || j.status !== 'done') return '';
+  if (j.zipOnly) return `<span class="st-note">等待打包</span>`;
+  const pct = Math.round((1 - j.outSize / j.inSize) * 100);
+  const cls = pct > 0 ? 'saved' : 'grew';
+  const txt = pct > 0 ? `−${pct}%` : pct < 0 ? `+${-pct}%` : '±0%';
+  return `<div class="num">${fmtSize(j.outSize)} <span class="${cls}">${txt}</span></div>
+          <div class="st-note name" title="${esc(j.outName)}">${esc(j.outName)}</div>
+          ${j.note ? `<div class="st-note">${esc(j.note)}</div>` : ''}`;
+}
+function actsCell(it) {
+  const j = it.job;
+  if (!j) return `<button data-act="remove" data-key="${it.key}">移除</button>`;
+  if (j.status === 'queued' || j.status === 'running' || j.status === 'uploading') return `<button data-act="cancel" data-key="${it.key}">取消</button>`;
+  if (j.status === 'done' && !j.zipOnly) return `<a href="/api/jobs/${j.id}/download">下载</a><button data-act="reveal" data-key="${it.key}">显示</button>`;
+  return `<button data-act="remove" data-key="${it.key}">移除</button>`;
+}
+
+function render() {
+  const tb = $('#list');
+  if (!items.length) { tb.innerHTML = '<tr><td colspan="5" class="empty">还没有文件</td></tr>'; refresh(); return; }
+  tb.innerHTML = items.map((it) => `<tr data-key="${it.key}">
+      <td><div class="name" title="${esc(it.file.name)}"><span class="tag">${CAT_NAME[it.cat]}</span>${esc(it.file.name)}</div></td>
+      <td class="num hide-sm">${fmtSize(it.file.size)}</td>
+      <td class="c-status">${statusCell(it)}</td>
+      <td class="c-result">${resultCell(it)}</td>
+      <td class="acts">${actsCell(it)}</td></tr>`).join('');
+  refresh();
+}
+function updateRow(it) {
+  const tr = document.querySelector(`tr[data-key="${it.key}"]`);
+  if (!tr) return;
+  tr.querySelector('.c-status').innerHTML = statusCell(it);
+  tr.querySelector('.c-result').innerHTML = resultCell(it);
+  tr.querySelector('.acts').innerHTML = actsCell(it);
+  refresh();
+}
+
+const retryable = (it) => !it.job || ['error', 'canceled'].includes(it.job.status);
+function refresh() {
+  const zip = getMode() === 'zip';
+  const pending = items.filter((it) => retryable(it) && (zip || it.cat !== 'other'));
+  $('#start').disabled = !pending.length;
+  $('#start').textContent = pending.length ? `开始处理（${pending.length}）` : '开始处理';
+  const done = items.filter((it) => it.job && it.job.status === 'done');
+  $('#zipAll').disabled = !done.length;
+  // 高亮当前用得到的设置分组
+  const counts = {};
+  items.filter((it) => !it.job).forEach((it) => (counts[it.cat] = (counts[it.cat] || 0) + 1));
+  document.querySelectorAll('.group').forEach((g) => {
+    const n = counts[g.dataset.cat] || 0;
+    g.classList.toggle('active', n > 0);
+    g.querySelector('h3 em').textContent = n ? `${n} 个文件` : '';
+  });
+  const finished = done.filter((it) => !it.job.zipOnly);
+  if (finished.length) {
+    const a = finished.reduce((s, it) => s + it.job.inSize, 0);
+    const b = finished.reduce((s, it) => s + it.job.outSize, 0);
+    $('#summary').textContent = `已完成 ${finished.length} 个 · ${fmtSize(a)} → ${fmtSize(b)}（省下 ${fmtSize(Math.max(0, a - b))}）`;
+  } else $('#summary').textContent = '';
+}
+
+// 处理
+async function startItem(it, opts) {
+  it.job = { status: 'uploading' };
+  updateRow(it);
+  const fd = new FormData();
+  fd.append('options', JSON.stringify(opts));
+  fd.append('file', it.file);
+  try {
+    const r = await fetch('/api/jobs', { method: 'POST', body: fd });
+    const j = await r.json();
+    if (!r.ok) throw new Error(j.error || '上传失败');
+    if (it.canceled) { fetch(`/api/jobs/${j.id}`, { method: 'DELETE' }); j.status = 'canceled'; }
+    it.job = { ...j, zipOnly: opts.mode === 'zip' };
+    updateRow(it);
+    poll(it);
+  } catch (e) {
+    it.job = { status: 'error', error: e.message };
+    updateRow(it);
+  }
+}
+async function poll(it) {
+  while (it.job && ['queued', 'running'].includes(it.job.status)) {
+    await new Promise((r) => setTimeout(r, 500));
+    try {
+      const j = await (await fetch(`/api/jobs/${it.job.id}`)).json();
+      it.job = { ...j, zipOnly: it.job.zipOnly };
+    } catch { it.job = { status: 'error', error: OFFLINE_MSG }; }
+    updateRow(it);
+  }
+  if (it.job.zipOnly) maybeAutoZip();
+}
+
+let autoZipBatch = null;
+$('#start').addEventListener('click', async () => {
+  const opts = options();
+  const zip = opts.mode === 'zip';
+  const todo = items.filter((it) => retryable(it) && (zip || it.cat !== 'other'));
+  todo.forEach((it) => { it.job = null; it.canceled = false; });
+  if (zip) autoZipBatch = todo;
+  // 逐个上传（本地很快），服务器端自己排队并行处理
+  for (const it of todo) await startItem(it, opts);
+});
+
+async function makeZip(list) {
+  const ids = list.map((it) => it.job.id);
+  const btn = $('#zipAll');
+  btn.disabled = true; btn.textContent = '打包中…';
+  try {
+    const r = await fetch('/api/zip', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ ids, quality: getQuality() }) });
+    const j = await r.json();
+    if (!r.ok) throw new Error(j.error);
+    const a = document.createElement('a');
+    a.href = `/api/jobs/${j.id}/download`; a.click();
+    $('#summary').textContent = `已打包 ${list.length} 个文件 → ${j.name}（${fmtSize(j.size)}）`;
+  } catch (e) { alert('打包失败：' + e.message); }
+  btn.textContent = '打包已完成的文件';
+  refresh();
+}
+function maybeAutoZip() {
+  if (!autoZipBatch) return;
+  if (autoZipBatch.some((it) => !it.job || ['uploading', 'queued', 'running'].includes(it.job.status))) return;
+  const ok = autoZipBatch.filter((it) => it.job.status === 'done');
+  autoZipBatch = null;
+  if (ok.length) makeZip(ok);
+}
+$('#zipAll').addEventListener('click', () => makeZip(items.filter((it) => it.job && it.job.status === 'done')));
+
+$('#list').addEventListener('click', (e) => {
+  const b = e.target.closest('button[data-act]'); if (!b) return;
+  const it = items.find((x) => x.key === b.dataset.key); if (!it) return;
+  if (b.dataset.act === 'remove') { items.splice(items.indexOf(it), 1); render(); }
+  if (b.dataset.act === 'cancel') {
+    it.canceled = true;
+    if (it.job && it.job.id) fetch(`/api/jobs/${it.job.id}`, { method: 'DELETE' });
+  }
+  if (b.dataset.act === 'reveal') fetch('/api/reveal', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ id: it.job.id }) });
+});
+$('#openDir').addEventListener('click', () => fetch('/api/reveal', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: '{}' }));
+$('#clear').addEventListener('click', () => {
+  for (let i = items.length - 1; i >= 0; i--) {
+    const s = items[i].job && items[i].job.status;
+    if (!['uploading', 'queued', 'running'].includes(s)) items.splice(i, 1);
+  }
+  render();
+});
+
+// 连不上本地服务时给出能看懂的提示
+const OFFLINE_MSG = '转换器没在运行：双击“文件转换器”重新打开，再点“开始处理”重试';
+const _fetch = window.fetch.bind(window);
+window.fetch = async (...args) => {
+  try { return await _fetch(...args); }
+  catch (e) { throw new Error(OFFLINE_MSG); }
+};
+// 心跳：告诉服务页面还开着；失败的任务可以重新处理
+function ping() { _fetch('/api/ping', { method: 'POST' }).catch(() => {}); }
+ping();
+setInterval(ping, 30000);
+document.addEventListener('visibilitychange', () => { if (!document.hidden) ping(); });
+
+// 能力检测
+fetch('/api/capabilities').then((r) => r.json()).then((c) => {
+  caps = c; TYPES = c.types;
+  $('#outDir').textContent = c.outDir.replace(/^\/Users\/[^/]+/, '~');
+  $('#picker').accept = Object.values(TYPES).flat().map((e) => '.' + e).join(',');
+  if (!c.ffmpeg) document.querySelectorAll('[data-cat="video"] h3, [data-cat="audio"] h3').forEach((h) =>
+    h.insertAdjacentHTML('afterend', '<div class="hint bad">未安装 FFmpeg：brew install ffmpeg</div>'));
+  if (!c.gs) { $('#gsHint').textContent = '未安装 Ghostscript：brew install ghostscript'; $('#gsHint').classList.add('bad'); }
+  if (!c.soffice) { $('#docHint').textContent = '需要先安装 LibreOffice：brew install --cask libreoffice'; $('#docHint').classList.add('bad'); }
+  items.forEach((it) => (it.cat = catOf(it.file.name)));
+  render();
+});
+</script>
+</body>
+</html>
